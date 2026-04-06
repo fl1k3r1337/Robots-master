@@ -23,8 +23,8 @@ public class LogWindow extends JInternalFrame implements LogChangeListener
         m_logContent = new TextArea("");
         m_logContent.setSize(200, 500);
 
-        UIManager.put("InternalFrame.closeButtonToolTip", "Закрыть");
-        UIManager.put("InternalFrame.restoreButtonToolTip", "Восстановить");
+//        UIManager.put("InternalFrame.closeButtonToolTip", "Закрыть");
+//        UIManager.put("InternalFrame.restoreButtonToolTip", "Восстановить");
         
         JPanel panel = new JPanel(new BorderLayout());
         panel.add(m_logContent, BorderLayout.CENTER);

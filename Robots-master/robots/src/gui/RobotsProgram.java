@@ -11,11 +11,8 @@ public class RobotsProgram
 {
     public static void main(String[] args) {
       UIManager.getDefaults().addResourceBundle("resources.UIManagerOverrides");
-
-      UIManager.getDefaults().entrySet().stream()
-              .filter(e -> e.getValue() instanceof String)
-              .forEach(System.out::println);
-
+//      Locale.setDefault(new Locale("ru", "RU"));
+//      UIManager.put("InternalFrameTitlePane.restoreButtonText", "Восстановить");
 
       try {
         UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");

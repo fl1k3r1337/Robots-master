@@ -5,8 +5,16 @@ import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.beans.PropertyVetoException;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import log.Logger;
 
@@ -19,6 +27,8 @@ import log.Logger;
 public class MainApplicationFrame extends JFrame
 {
     private final JDesktopPane desktopPane = new JDesktopPane();
+    private final ObjectMapper mapper = new ObjectMapper();
+    private static final String STATE_FILE = "window-state.json";
     
     public MainApplicationFrame() {
         //Make the big window be indented 50 pixels from each edge
@@ -35,14 +45,16 @@ public class MainApplicationFrame extends JFrame
             screenSize.height - inset*2);
 
         setContentPane(desktopPane);
-        
-        
-        LogWindow logWindow = createLogWindow();
-        addWindow(logWindow);
 
-        GameWindow gameWindow = new GameWindow();
-        gameWindow.setSize(400,  400);
-        addWindow(gameWindow);
+        if (!loadWindowState())
+        {
+            LogWindow logWindow = createLogWindow(10, 10, 300, 800);
+            addWindow(logWindow);
+
+            GameWindow gameWindow = new GameWindow();
+            gameWindow.setSize(400,  400);
+            addWindow(gameWindow);
+        }
 
         setJMenuBar(generateMenuBar());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -55,11 +67,11 @@ public class MainApplicationFrame extends JFrame
         });
     }
     
-    protected LogWindow createLogWindow()
+    protected LogWindow createLogWindow(int x, int y, int width, int height)
     {
         LogWindow logWindow = new LogWindow(Logger.getDefaultLogSource());
-        logWindow.setLocation(10,10);
-        logWindow.setSize(300, 800);
+        logWindow.setLocation(x,y);
+        logWindow.setSize(width, height);
         setMinimumSize(logWindow.getSize());
         logWindow.pack();
         Logger.debug("Протокол работает");
@@ -146,7 +158,9 @@ public class MainApplicationFrame extends JFrame
 
         {
             JMenuItem exitItem = new JMenuItem("Выход", KeyEvent.VK_Q);
-            exitItem.addActionListener((event) -> confirmExit());
+
+            exitItem.addActionListener((event) -> {confirmExit();});
+
             fileMenu.add(exitItem);
         }
 
@@ -171,6 +185,34 @@ public class MainApplicationFrame extends JFrame
         }
     }
 
+    public static class WindowState {
+        public String className;
+        public String title;
+        public int x;
+        public int y;
+        public int width;
+        public int height;
+        public boolean isIcon;
+        public boolean isClosed;
+
+        public WindowState() {}
+
+        public WindowState(JInternalFrame frame) {
+            this.className = frame.getClass().getName();
+            this.title = frame.getTitle();
+            this.x = frame.getX();
+            this.y = frame.getY();
+            this.width = frame.getWidth();
+            this.height = frame.getHeight();
+            this.isIcon = frame.isIcon();
+            this.isClosed = frame.isClosed();
+        }
+    }
+
+    public static class ApplicationState {
+        public List<WindowState> windows = new ArrayList<>();
+    }
+
     private void confirmExit()
     {
         int result = JOptionPane.showConfirmDialog(
@@ -182,7 +224,102 @@ public class MainApplicationFrame extends JFrame
 
         if (result == JOptionPane.YES_OPTION)
         {
+            saveWindowState();
             System.exit(0);
+        }
+    }
+
+    private void saveWindowState()
+    {
+        try
+        {
+            ApplicationState state = new ApplicationState();
+
+            for (JInternalFrame frame : desktopPane.getAllFrames())
+            {
+                if (!frame.isClosed())
+                {
+                    state.windows.add(new WindowState(frame));
+                }
+            }
+
+            mapper.writerWithDefaultPrettyPrinter().writeValue(new File(STATE_FILE), state);
+
+            Logger.debug("Состояние окон сохранено");
+        }
+        catch (IOException e)
+        {
+            Logger.error("Ошибка сохранения состояния: " + e.getMessage());
+        }
+    }
+
+    private boolean loadWindowState()
+    {
+        try
+        {
+            File stateFile = new File(STATE_FILE);
+            if (!stateFile.exists())
+            {
+                Logger.debug("Файл состояния не найден. Используются настройки по умолчанию");
+                return false;
+            }
+
+            ApplicationState state = mapper.readValue(stateFile, ApplicationState.class);
+
+            if (state.windows.isEmpty())
+            {
+                Logger.debug("Файл состояния пуст. Используются настройки по умолчанию");
+                return false;
+            }
+
+            for (WindowState ws : state.windows)
+            {
+                JInternalFrame frame = createWindowByName(ws);
+
+                if (frame != null)
+                {
+                    frame.setBounds(ws.x, ws.y, ws.width, ws.height);
+
+                    addWindow(frame);
+
+                    if (ws.isIcon)
+                    {
+                        try
+                        {
+                            SwingUtilities.invokeLater(() -> {
+                                try {
+                                    frame.setIcon(true);
+                                } catch (Exception e) {
+                                    Logger.error("Не удалось свернуть окно: " + e.getMessage());
+                                }
+                            });
+                        } catch (Exception e) {
+                            Logger.error("Ошибка при свертывании окна: " + e.getMessage());
+                        }
+                    }
+                }
+            }
+
+            Logger.debug("Состояние окон восстановлено из " + STATE_FILE);
+            return true;
+        }
+        catch (IOException e)
+        {
+            Logger.error("Ошибка загрузки состояния: " + e.getMessage());
+            return false;
+        }
+    }
+    private JInternalFrame createWindowByName(WindowState windowState)
+    {
+        switch (windowState.className)
+        {
+            case "gui.LogWindow":
+                return createLogWindow(windowState.x, windowState.y, windowState.width, windowState.height);
+            case "gui.GameWindow":
+                return new GameWindow();
+            default:
+                Logger.error("Неизвестный тип окна: " + windowState.className);
+                return null;
         }
     }
 }

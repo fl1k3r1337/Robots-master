@@ -1,6 +1,5 @@
 package gui;
 
-import java.util.Locale;
 
 import java.awt.Frame;
 

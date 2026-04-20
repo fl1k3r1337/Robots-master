@@ -14,6 +14,7 @@ import java.util.List;
 
 import javax.swing.*;
 
+import Model.Robot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import log.Logger;
@@ -29,6 +30,7 @@ public class MainApplicationFrame extends JFrame
     private final JDesktopPane desktopPane = new JDesktopPane();
     private final ObjectMapper mapper = new ObjectMapper();
     private static final String STATE_FILE = "window-state.json";
+    private final Robot robot = new Robot();
     
     public MainApplicationFrame() {
         //Make the big window be indented 50 pixels from each edge
@@ -51,9 +53,13 @@ public class MainApplicationFrame extends JFrame
             LogWindow logWindow = createLogWindow(10, 10, 300, 800);
             addWindow(logWindow);
 
-            GameWindow gameWindow = new GameWindow();
+            GameWindow gameWindow = new GameWindow(robot);
             gameWindow.setSize(400,  400);
             addWindow(gameWindow);
+
+            CoordinatesWindow coordsWindow = new CoordinatesWindow(robot);
+            coordsWindow.setLocation(420, 10);
+            addWindow(coordsWindow);
         }
 
         setJMenuBar(generateMenuBar());
@@ -316,7 +322,9 @@ public class MainApplicationFrame extends JFrame
             case "gui.LogWindow":
                 return createLogWindow(windowState.x, windowState.y, windowState.width, windowState.height);
             case "gui.GameWindow":
-                return new GameWindow();
+                return new GameWindow(robot);
+            case "gui.CoordinatesWindow":
+                return new CoordinatesWindow(robot);
             default:
                 Logger.error("Неизвестный тип окна: " + windowState.className);
                 return null;

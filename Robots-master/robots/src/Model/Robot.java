@@ -17,12 +17,45 @@ public class Robot
     private static final double maxAngularVelocity = 0.01;
 
     private final List<RobotListener> listeners = new ArrayList<>();
+    private final List<Point> m_path = new ArrayList<>();
 
     public double getPositionX() { return m_robotPositionX; }
     public double getPositionY() { return m_robotPositionY; }
     public double getDirection() { return m_robotDirection; }
     public int getTargetX() { return m_targetPositionX; }
     public int getTargetY() { return m_targetPositionY; }
+
+    private boolean running;
+
+    public void setRunning(boolean running) {
+        this.running = running;
+    }
+
+    public boolean isRunning() { return running; }
+
+    public void addTargetPoint(Point p)
+    {
+        if (!m_path.isEmpty())
+        {
+            Point lastPoint =  m_path.get(m_path.size() - 1);
+            if (distance(lastPoint.x, lastPoint.y, p.x, p.y) < 4)
+                return;
+        }
+
+        m_path.add(p);
+        notifyListeners();
+    }
+
+    public List<Point> getPath()
+    {
+        return new ArrayList<>(m_path);
+    }
+
+    public void clearPath()
+    {
+        m_path.clear();
+        notifyListeners();
+    }
 
     public void setTargetPosition(Point p)
     {
@@ -61,34 +94,42 @@ public class Robot
 
     public void onModelUpdateEvent()
     {
-        double distance = distance(m_targetPositionX, m_targetPositionY,
-                m_robotPositionX, m_robotPositionY);
-        if (distance < 0.5)
+        if (!isRunning())
+            return;
+
+        if (m_path.isEmpty())
+            return;
+
+        Point target = m_path.get(0);
+
+
+        double distance = distance(target.x, target.y, m_robotPositionX, m_robotPositionY);
+
+        if (distance < 3)
         {
+            m_path.remove(0);
             return;
         }
+        double angleToTarget = angleTo(m_robotPositionX, m_robotPositionY, target.x, target.y);
+
+        double angleDiff = angleToTarget - m_robotDirection;
+        while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+        while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+
         double velocity = maxVelocity;
-        double angleToTarget = angleTo(m_robotPositionX, m_robotPositionY, m_targetPositionX, m_targetPositionY);
-        double angularVelocity = calculateAngularVelocity(angleToTarget);
+        if (Math.abs(angleDiff) > Math.PI / 4) {
+            velocity = maxVelocity * 0.2;
+        }
+
+        double angularVelocity = calculateAngularVelocity(angleDiff);
 
         moveRobot(velocity, angularVelocity, 10);
         notifyListeners();
     }
 
-    private double calculateAngularVelocity(double angleToTarget)
+    private double calculateAngularVelocity(double angleDiff)
     {
-        double angleDiff =  angleToTarget - m_robotDirection;
-
-        while (angleDiff < -Math.PI)
-            angleDiff += 2*Math.PI;
-
-        while (angleDiff > Math.PI)
-            angleDiff -= 2*Math.PI;
-
-        if (Math.abs(angleDiff) < 0.01)
-            return 0;
-
-        return angleDiff > 0 ? maxAngularVelocity : -maxAngularVelocity;
+        return applyLimits(angleDiff, -maxAngularVelocity, maxAngularVelocity);
     }
 
     private void moveRobot(double velocity, double angularVelocity, double duration)

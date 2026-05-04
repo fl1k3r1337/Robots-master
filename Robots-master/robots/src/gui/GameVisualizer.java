@@ -1,165 +1,75 @@
 package gui;
 
-import java.awt.Color;
-import java.awt.EventQueue;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.Point;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.geom.AffineTransform;
+import java.awt.*;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.util.*;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
-
 import javax.swing.*;
+import Model.Snake;
 
-import Model.*;
+public class GameVisualizer extends JPanel {
+    private final Snake snake1;
+    private final Snake snake2;
+    private final List<Point> food;
+    private final Set<Integer> pressedKeys = new HashSet<>();
 
-public class GameVisualizer extends JPanel implements RobotListener
-{
-//    private final Timer m_timer;
-    private final Robot m_robot;
-    private boolean m_drawingMode = false;
+    public GameVisualizer(Snake s1, Snake s2, List<Point> food) {
+        this.snake1 = s1;
+        this.snake2 = s2;
+        this.food = food;
 
-    public GameVisualizer(Robot m_robot)
-    {
-        this.m_robot = m_robot;
-        m_robot.addListener(this);
+        setFocusable(true);
+        requestFocusInWindow();
 
-//        m_timer = new Timer("repaint timer",  true);
-
-//        m_timer.schedule(new TimerTask()
-//        {
-//            @Override
-//            public void run()
-//            {
-//                m_robot.onModelUpdateEvent();
-//                onRedrawEvent();
-//            }
-//        }, 0, 50);
-        MouseAdapter mouseHandler = new MouseAdapter()
-        {
+        addKeyListener(new KeyAdapter() {
             @Override
-            public void mouseClicked(MouseEvent e)
-            {
-                if (m_drawingMode)
-                    m_robot.addTargetPoint(e.getPoint());
-                else
-                    m_robot.setTargetPosition(e.getPoint());
-                repaint();
-            }
-
+            public void keyPressed(KeyEvent e) { pressedKeys.add(e.getKeyCode()); }
             @Override
-            public void mouseDragged(MouseEvent e)
-            {
-                if (m_drawingMode && SwingUtilities.isLeftMouseButton(e))
-                {
-                    m_robot.addTargetPoint(e.getPoint());
-                    repaint();
-                }
+            public void keyReleased(KeyEvent e) { pressedKeys.remove(e.getKeyCode()); }
+        });
+
+        addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                requestFocusInWindow();
             }
-        };
-        addMouseListener(mouseHandler);
-        addMouseMotionListener(mouseHandler);
+        });
+
+        this.setFocusable(true);
+        this.requestFocusInWindow();
+
+
 
         setDoubleBuffered(true);
     }
 
-    public void setDrawingMode(boolean value)
-    {
-        m_drawingMode = value;
+    public Set<Integer> getPressedKeys() {
+        return pressedKeys;
     }
 
-    
-    protected void onRedrawEvent()
-    {
-        EventQueue.invokeLater(this::repaint);
-    }
-
-    
     @Override
-    public void paint(Graphics g)
-    {
-        super.paint(g);
-        Graphics2D g2d = (Graphics2D)g; 
-        drawRobot(g2d, round(m_robot.getPositionX()), round(m_robot.getPositionY()), m_robot.getDirection());
-//        drawTarget(g2d, m_robot.getTargetX(), m_robot.getTargetY());
-        drawPath(g2d, m_robot.getPath());
-    }
-    
-    private static void fillOval(Graphics g, int centerX, int centerY, int diam1, int diam2)
-    {
-//        System.out.println("Координаты точки");
-//        System.out.println(centerX - diam1 / 2);
-//        System.out.println(centerY - diam2 / 2);
-        g.fillOval(centerX - diam1 / 2, centerY - diam2 / 2, diam1, diam2);
-    }
-    
-    private static void drawOval(Graphics g, int centerX, int centerY, int diam1, int diam2)
-    {
-        g.drawOval(centerX - diam1 / 2, centerY - diam2 / 2, diam1, diam2);
-    }
-    
-    private void drawRobot(Graphics2D g, int x, int y, double direction)
-    {
-        int robotCenterX = round(x);
-        int robotCenterY = round(y);
-        AffineTransform oldTransform = g.getTransform();
-//        AffineTransform t = AffineTransform.getRotateInstance(direction, robotCenterX, robotCenterY);
-//        g.setTransform(t);
-        g.rotate(direction, robotCenterX, robotCenterY);
-        g.setColor(Color.MAGENTA);
-        fillOval(g, robotCenterX, robotCenterY, 20, 7);
-        g.setColor(Color.BLACK);
-        drawOval(g, robotCenterX, robotCenterY, 20, 7);
-        g.setColor(Color.WHITE);
-        fillOval(g, robotCenterX  + 6, robotCenterY, 5, 5);
-        g.setColor(Color.BLACK);
-        drawOval(g, robotCenterX  + 6, robotCenterY, 5, 5);
-        g.setTransform(oldTransform);
-    }
-    
-    private void drawTarget(Graphics2D g, int x, int y)
-    {
-//        AffineTransform t = AffineTransform.getRotateInstance(0, 0, 0);
-//        g.setTransform(t);
-        g.setColor(Color.GREEN);
-        fillOval(g, x, y, 5, 5);
-//        System.out.println("Координаты точки");
-//        System.out.println(x - 5 / 2);
-//        System.out.println(y - 5 / 2);
-        g.setColor(Color.BLACK);
-        drawOval(g, x, y, 5, 5);
-    }
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2d = (Graphics2D) g;
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-    private void drawPath(Graphics2D g, List<Point> path)
-    {
-        if (path.isEmpty())
-            return;
-
-        g.setColor(Color.RED);
-        for (int i = 0; i < path.size(); i++)
-        {
-            Point p = path.get(i);
-            fillOval(g, p.x, p.y, 1, 1);
-            if (i > 0)
-            {
-                Point prev = path.get(i - 1);
-                g.drawLine(prev.x, prev.y, p.x, p.y);
-            }
-//            drawTarget(g, p.x, p.y);
+        g2d.setColor(Color.RED);
+        for (Point p : food) {
+            g2d.fillOval(p.x - 4, p.y - 4, 8, 8);
         }
+
+        drawSnake(g2d, snake1);
+        drawSnake(g2d, snake2);
     }
 
-    private static int round(double value)
-    {
-        return (int)(value + 0.5);
-    }
-
-    @Override
-    public void onRobotStateChange(Robot robot)
-    {
-        onRedrawEvent();
+    private void drawSnake(Graphics2D g, Snake snake) {
+        g.setColor(snake.getColor());
+        List<Point> body = snake.getBody();
+        for (int i = 0; i < body.size(); i++) {
+            Point p = body.get(i);
+            int size = (i == 0) ? 12 : 10;
+            g.fillOval(p.x - size/2, p.y - size/2, size, size);
+        }
     }
 }
